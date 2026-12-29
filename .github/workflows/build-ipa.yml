@@ -2,8 +2,8 @@ name: Build IPA
 
 on:
   push:
+    # Pull request branches are named claude/…, so this covers them too.
     branches: [main, "claude/**"]
-  pull_request:
 
 permissions:
   contents: read

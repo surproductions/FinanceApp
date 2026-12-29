@@ -29,6 +29,10 @@ struct API {
 
     struct Status: Decodable { var environment: String }
     struct Link: Decodable { var session_id: String; var url: URL }
+    private struct Failure: Decodable {
+        struct Detail: Decodable { var code: String; var message: String }
+        var error: Detail
+    }
     struct LinkResult: Decodable { var status: String; var message: String? }
 
     func status() async throws -> Status { try await post("status") }
@@ -62,7 +66,6 @@ struct API {
         }
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard status == 200 else {
-            struct Failure: Decodable { struct E: Decodable { var code: String; var message: String }; var error: E }
             if let f = try? JSONDecoder().decode(Failure.self, from: data) {
                 throw APIError(code: f.error.code, message: f.error.message)
             }

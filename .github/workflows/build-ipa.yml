@@ -1,0 +1,132 @@
+name: Build IPA
+
+on:
+  push:
+    branches: [main, "claude/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env: { POSTGRES_PASSWORD: postgres }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 2s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
+    defaults:
+      run: { working-directory: supabase/functions/finance-api }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: denoland/setup-deno@v2
+        with: { deno-version: v2.x }
+      - run: deno task check
+      - run: deno task test
+
+  ipa:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: brew install --quiet xcodegen && xcodegen generate
+      - name: Unit tests
+        run: |
+          set -o pipefail
+          xcodebuild test -project FinanceApp.xcodeproj -scheme FinanceApp \
+            -destination 'platform=iOS Simulator,name=iPhone 17 Pro,OS=latest' -derivedDataPath build/dd | xcbeautify --renderer github-actions
+      - name: Build without signing
+        run: |
+          set -o pipefail
+          xcodebuild build -project FinanceApp.xcodeproj -scheme FinanceApp -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -derivedDataPath build/dd MARKETING_VERSION=1.0.${{ github.run_number }} \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO | xcbeautify --renderer github-actions
+      - name: Package and check
+        run: |
+          set -euo pipefail
+          mkdir -p build/Payload
+          cp -R build/dd/Build/Products/Release-iphoneos/FinanceApp.app build/Payload/
+          app=build/Payload/FinanceApp.app
+          test "$(lipo -archs $app/FinanceApp)" = arm64
+          test "$(plutil -extract CFBundleURLTypes.0.CFBundleURLSchemes.0 raw $app/Info.plist)" = glidepath
+          test "$(plutil -extract CFBundleShortVersionString raw $app/Info.plist)" = "1.0.${{ github.run_number }}"
+          plutil -extract NSFaceIDUsageDescription raw $app/Info.plist
+          plutil -extract CFBundleIcons.CFBundlePrimaryIcon.CFBundleIconName raw $app/Info.plist
+          (cd build && zip -qry FinanceApp.ipa Payload)
+          unzip -tq build/FinanceApp.ipa
+          ls -l build/FinanceApp.ipa
+      - uses: actions/upload-artifact@v7
+        with: { name: ipa, path: build/FinanceApp.ipa, if-no-files-found: error }
+
+  screens:
+    name: Screens (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: ios26-light, os: macos-26, xcode: "26.6", device: "iPhone 17 Pro,OS=26.5", tests: "testLight testPayingABillRaisesSafeToSpendAndSurvivesARestart" }
+          - { name: ios26-dark, os: macos-26, xcode: "26.6", device: "iPhone 17 Pro,OS=26.5", tests: "testDark testOtherPages testDuskAndLargeText" }
+          # Checks the tab bar and everything else on a system without Liquid Glass.
+          - { name: ios18, os: macos-15, xcode: "26.3", device: "iPhone 16 Pro,OS=18.6", tests: "testLight" }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_${{ matrix.xcode }}.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v7
+      - run: brew install --quiet xcodegen && xcodegen generate
+      - name: UI tests
+        run: |
+          set -o pipefail
+          only=$(for t in ${{ matrix.tests }}; do printf -- '-only-testing:FinanceAppUITests/ScreensTests/%s ' "$t"; done)
+          xcodebuild test -project FinanceApp.xcodeproj -scheme Screens $only -resultBundlePath build/screens.xcresult \
+            -destination 'platform=iOS Simulator,name=${{ matrix.device }}' -derivedDataPath build/dd | xcbeautify --renderer github-actions
+      - name: Collect pictures
+        if: always()
+        run: |
+          xcrun xcresulttool export attachments --path build/screens.xcresult --output-path build/raw
+          python3 - <<'PY'
+          import json, os, re, shutil
+          os.makedirs("build/shots/${{ matrix.name }}", exist_ok=True)
+          for test in json.load(open("build/raw/manifest.json")):
+              for a in test["attachments"]:
+                  name = re.sub(r"_\d+_[0-9A-Fa-f-]{36}", "", a["suggestedHumanReadableName"])
+                  if name.endswith(".png"):
+                      shutil.copy("build/raw/" + a["exportedFileName"], "build/shots/${{ matrix.name }}/" + name)
+          PY
+          ls build/shots/*
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: "shots-${{ matrix.name }}", path: build/shots }
+
+  release:
+    # Every push publishes, so the download link always has the newest passing build.
+    if: github.event_name == 'push' && !cancelled() && needs.backend.result == 'success' && needs.ipa.result == 'success'
+    needs: [backend, ipa, screens]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with: { path: files }
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: v1.0.${{ github.run_number }}
+          SCREENS: ${{ needs.screens.result }}
+        run: |
+          set -euo pipefail
+          mkdir -p shots && cp -R files/shots-*/* shots/ && (cd shots && zip -qr ../screenshots.zip .)
+          printf 'Unsigned build of Glidepath. Sign it with your sideloading tool.\n\nCommit %s. Screen tests: %s.\n' "$GITHUB_SHA" "$SCREENS" > notes.md
+          gh release create "$TAG" files/ipa/FinanceApp.ipa screenshots.zip --target "$GITHUB_SHA" --title "Glidepath ${TAG#v}" --notes-file notes.md --latest

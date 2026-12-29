@@ -1,0 +1,58 @@
+name: FinanceApp
+options:
+  bundleIdPrefix: app.glidepath
+  deploymentTarget: { iOS: "17.0" }
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+targets:
+  FinanceApp:
+    type: application
+    platform: iOS
+    sources:
+      - Core/Sources
+      - App
+    settings:
+      base:
+        PRODUCT_NAME: FinanceApp
+        PRODUCT_BUNDLE_IDENTIFIER: app.glidepath.finance
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+    info:
+      path: build/Info.plist
+      properties:
+        CFBundleDisplayName: Glidepath
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: { UIColorName: LaunchBackground }
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        NSFaceIDUsageDescription: Unlocks Glidepath so only you can see your accounts.
+        ITSAppUsesNonExemptEncryption: false
+        CFBundleURLTypes:
+          - CFBundleURLName: app.glidepath.finance
+            CFBundleURLSchemes: [glidepath]
+  FinanceAppTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Core/Tests, AppTests]
+    settings: { base: { GENERATE_INFOPLIST_FILE: YES } }
+    dependencies: [{ target: FinanceApp }]
+  FinanceAppUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    settings: { base: { GENERATE_INFOPLIST_FILE: YES } }
+    dependencies: [{ target: FinanceApp }]
+schemes:
+  FinanceApp:
+    build: { targets: { FinanceApp: all } }
+    test: { targets: [FinanceAppTests] }
+    archive: { config: Release }
+  Screens:
+    build: { targets: { FinanceApp: all, FinanceAppUITests: [test] } }
+    test: { targets: [FinanceAppUITests] }

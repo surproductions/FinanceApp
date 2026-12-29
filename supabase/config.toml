@@ -1,0 +1,6 @@
+project_id = "glidepath"
+
+[functions.finance-api]
+# The function checks its own access key on every call (see app.ts). Supabase's JWT
+# check is off because the app is not a Supabase Auth client.
+verify_jwt = false

@@ -1,0 +1,11 @@
+{
+  "imports": {
+    "postgres": "npm:postgres@3.4.7",
+    "@std/assert": "jsr:@std/assert@1"
+  },
+  "tasks": {
+    "check": "deno check index.ts app_test.ts sandbox_test.ts",
+    "test": "deno test --allow-net --allow-env --allow-read app_test.ts",
+    "sandbox": "deno test --allow-net --allow-env --allow-read sandbox_test.ts"
+  }
+}

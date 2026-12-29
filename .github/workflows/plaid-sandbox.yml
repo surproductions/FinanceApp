@@ -1,0 +1,31 @@
+name: Plaid Sandbox
+
+# Runs by hand. Needs the repository secrets PLAID_CLIENT_ID and PLAID_SANDBOX_SECRET.
+# The test refuses any environment except Sandbox, so it cannot use up real connections.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sandbox:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env: { POSTGRES_PASSWORD: postgres }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 2s --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: denoland/setup-deno@v2
+        with: { deno-version: v2.x }
+      - run: deno task sandbox
+        working-directory: supabase/functions/finance-api
+        env:
+          TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
+          PLAID_ENV: sandbox
+          PLAID_CLIENT_ID: ${{ secrets.PLAID_CLIENT_ID }}
+          PLAID_SECRET: ${{ secrets.PLAID_SANDBOX_SECRET }}

@@ -110,6 +110,7 @@ struct BalanceChart: View {
             }
         }
         .frame(height: 180)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .accessibilityIdentifier("balance-chart")
     }
 }

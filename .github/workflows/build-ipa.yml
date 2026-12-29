@@ -84,17 +84,24 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: brew install --quiet xcodegen && xcodegen generate
-      - name: Wait for the simulator list
+      # A fresh Mac can take minutes to list and start its simulators, and the first
+      # app launch times out if the tests do not wait for that.
+      - name: Start the simulator
         run: |
-          name='${{ matrix.device }}'; name="${name%%,*}"
-          for i in $(seq 20); do xcrun simctl list devices available | grep -q "$name (" && exit 0; sleep 3; done
-          xcrun simctl list devices available; exit 1
+          device='${{ matrix.device }}'; name="${device%%,*}"; os="${device##*OS=}"
+          for i in $(seq 40); do
+            id=$(xcrun simctl list devices available | awk -v os="-- iOS $os --" -v name="    $name (" '/^--/ { on = ($0 == os) } on && index($0, name) == 1 { match($0, /[0-9A-F-]{36}/); print substr($0, RSTART, RLENGTH); exit }')
+            [ -n "$id" ] && break; sleep 3
+          done
+          [ -n "$id" ] || { xcrun simctl list devices available; exit 1; }
+          xcrun simctl bootstatus "$id" -b
+          echo "SIMULATOR=$id" >> "$GITHUB_ENV"
       - name: UI tests
         run: |
           set -o pipefail
           only=$(for t in ${{ matrix.tests }}; do printf -- '-only-testing:FinanceAppUITests/ScreensTests/%s ' "$t"; done)
           xcodebuild test -project FinanceApp.xcodeproj -scheme Screens $only -resultBundlePath build/screens.xcresult \
-            -destination 'platform=iOS Simulator,name=${{ matrix.device }}' -derivedDataPath build/dd | xcbeautify --renderer github-actions
+            -destination "platform=iOS Simulator,id=$SIMULATOR" -derivedDataPath build/dd | xcbeautify --renderer github-actions
       - name: Collect pictures
         if: always()
         run: |

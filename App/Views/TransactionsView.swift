@@ -14,7 +14,8 @@ struct TransactionFilter: Equatable {
         let c = ledger.category(t)
         switch kind {
         case .all: break
-        case .moneyIn: if t.amount <= 0 || c == .transfer { return false }
+        // A loan or brokerage account's own entries only count when that account is picked.
+        case .moneyIn: if t.amount <= 0 || c == .transfer || (accountID == nil && !ledger.isEveryday(t)) { return false }
         case .purchases: if t.amount >= 0 || !c.isSpending || !ledger.isEveryday(t) { return false }
         case .pending: if !t.pending { return false }
         }
@@ -86,7 +87,7 @@ struct TransactionsView: View {
 
     /// Transfers would make a day look busy when nothing was earned or spent.
     private func total(_ list: [Transaction], _ ledger: Ledger) -> Cents {
-        list.filter { ledger.category($0) != .transfer && ledger.isEveryday($0) }.reduce(0) { $0 + $1.amount }
+        list.filter { ledger.category($0) != .transfer && (filter.accountID != nil || ledger.isEveryday($0)) }.reduce(0) { $0 + $1.amount }
     }
 
     private func filters(_ ledger: Ledger) -> some View {
@@ -174,13 +175,17 @@ struct TransactionDetail: View {
             }
             Section {
                 Button { picks = true } label: {
-                    LabeledContent("Category") {
+                    SplitRow {
+                        Text("Category")
+                    } trailing: {
                         HStack(spacing: 6) {
-                            Label(category.title, systemImage: category.icon)
+                            Image(systemName: category.icon).imageScale(.small).accessibilityHidden(true)
+                            Text(category.title)
                             Image(systemName: "chevron.up.chevron.down").font(.caption).accessibilityHidden(true)
                         }
                         .foregroundStyle(Color.accentColor)
                     }
+                    .contentShape(Rectangle())
                 }
                 .foregroundStyle(.primary)
                 .accessibilityIdentifier("change-category")

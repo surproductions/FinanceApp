@@ -41,17 +41,16 @@ final class ScreensTests: XCTestCase {
     }
 
     func testDark() {
-        XCUIDevice.shared.appearance = .dark
         prefix = "dark-"
-        tour()
+        tour(["-dark"])
     }
 
-    private func tour() {
-        launch(["-sample"])
+    private func tour(_ extra: [String] = []) {
+        launch(["-sample"] + extra)
         let hero = app.descendants(matching: .any)["flight-path"].firstMatch
         XCTAssertTrue(hero.waitForExistence(timeout: 20))
         shot("01-today")
-        // Drag along the line and hold, then check the number follows.
+        // Drag along the line and hold.
         let from = hero.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.5))
         let to = hero.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5))
         from.press(forDuration: 0.3, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.5)

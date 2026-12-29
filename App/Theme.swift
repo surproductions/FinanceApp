@@ -75,9 +75,9 @@ struct Card<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if let title {
-                HStack(alignment: .firstTextBaseline) {
+                SplitRow(alignment: .firstTextBaseline) {
                     Text(title).font(.headline).accessibilityAddTraits(.isHeader)
-                    Spacer(minLength: 8)
+                } trailing: {
                     if let trailing { Text(trailing).font(.subheadline.monospacedDigit()).foregroundStyle(.secondary) }
                 }
             }
@@ -86,6 +86,31 @@ struct Card<Content: View>: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+}
+
+/// Words on the left, a value on the right that never wraps. Stacked at large text sizes.
+struct SplitRow<Leading: View, Trailing: View>: View {
+    @Environment(\.dynamicTypeSize) private var size
+    var alignment: VerticalAlignment = .center
+    @ViewBuilder var leading: Leading
+    @ViewBuilder var trailing: Trailing
+
+    var body: some View {
+        if size.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 4) {
+                leading
+                trailing
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            HStack(alignment: alignment, spacing: 0) {
+                // Without the priority the spacer takes half the room and names wrap early.
+                leading.layoutPriority(1)
+                Spacer(minLength: 8)
+                trailing.fixedSize()
+            }
+        }
     }
 }
 
@@ -217,14 +242,16 @@ struct TransactionRow: View {
         let account = model.ledger.account(transaction.accountID)
         HStack(spacing: 12) {
             IconBadge(symbol: category.icon)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(transaction.title).font(.body).lineLimit(2)
-                Text(detail(category, account)).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+            SplitRow {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(transaction.title).font(.body).lineLimit(2)
+                    Text(detail(category, account)).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                }
+            } trailing: {
+                Text(Money.text(transaction.amount, signed: true))
+                    .font(.body.monospacedDigit().weight(transaction.amount > 0 ? .semibold : .regular))
+                    .foregroundStyle(category == .transfer || transaction.pending ? .secondary : .primary)
             }
-            Spacer(minLength: 8)
-            Text(Money.text(transaction.amount, signed: true))
-                .font(.body.monospacedDigit().weight(transaction.amount > 0 ? .semibold : .regular))
-                .foregroundStyle(category == .transfer || transaction.pending ? .secondary : .primary)
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)

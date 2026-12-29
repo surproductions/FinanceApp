@@ -66,16 +66,18 @@ struct AccountsView: View {
     private func row(_ a: Account) -> some View {
         HStack(spacing: 12) {
             IconBadge(symbol: a.kind.icon)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(a.name).lineLimit(2)
-                Text(a.isManual ? "Added by hand" : [a.institution, a.mask.map { "··\($0)" }].compactMap { $0 }.joined(separator: " "))
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-            Spacer(minLength: 8)
-            VStack(alignment: .trailing, spacing: 2) {
-                Text(Money.text(a.net)).monospacedDigit()
-                if let updated = a.updatedAt {
-                    Text(updated, format: .relative(presentation: .named)).font(.caption).foregroundStyle(.secondary)
+            SplitRow {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(a.name).lineLimit(2)
+                    Text(a.isManual ? "Added by hand" : [a.institution, a.mask.map { "··\($0)" }].compactMap { $0 }.joined(separator: " "))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            } trailing: {
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(Money.text(a.net)).monospacedDigit()
+                    if let updated = a.updatedAt {
+                        Text(updated, format: .relative(presentation: .named)).font(.caption).foregroundStyle(.secondary)
+                    }
                 }
             }
             Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)

@@ -133,7 +133,7 @@ struct MonthPage: View {
         .chartXSelection(value: $selectedDate)
         .chartXAxis {
             AxisMarks(values: [1, 8, 15, 22, 29].filter { $0 <= month.length }.map { month.day($0).date }) { _ in
-                AxisValueLabel(format: .dateTime.day(), centered: false)
+                AxisValueLabel(format: .dateTime.day(), centered: false, anchor: .top)
             }
         }
         .chartYAxis {
@@ -143,6 +143,8 @@ struct MonthPage: View {
             }
         }
         .frame(height: 150)
+        // Bigger axis labels would leave no room for the bars.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 }
 
@@ -157,9 +159,9 @@ struct CategoryRow: View {
         HStack(spacing: 12) {
             IconBadge(symbol: category.icon)
             VStack(alignment: .leading, spacing: 6) {
-                HStack(alignment: .firstTextBaseline) {
+                SplitRow(alignment: .firstTextBaseline) {
                     Text(category.title)
-                    Spacer()
+                } trailing: {
                     Text(Money.text(amount)).monospacedDigit()
                 }
                 Meter(fraction: Double(amount) / Double(max(1, limit ?? biggest)), color: over ? .warning : limit == nil ? Color.spent : .accentColor)

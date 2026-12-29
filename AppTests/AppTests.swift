@@ -110,6 +110,8 @@ final class AppTests: XCTestCase {
         XCTAssertTrue(found { $0.search = "grocer" }.allSatisfy { l.category($0) == .groceries })
         XCTAssertFalse(found { $0.search = "harbor" }.isEmpty)
         XCTAssertTrue(found { $0.kind = .moneyIn }.allSatisfy { $0.amount > 0 && l.category($0) != .transfer })
+        XCTAssertTrue(found { $0.kind = .moneyIn }.allSatisfy { l.isEveryday($0) })
+        XCTAssertFalse(found { $0.kind = .moneyIn; $0.accountID = "brokerage" }.isEmpty)
         XCTAssertTrue(found { $0.kind = .purchases }.allSatisfy { $0.amount < 0 && l.category($0).isSpending })
         XCTAssertTrue(found { $0.kind = .pending }.allSatisfy(\.pending))
         XCTAssertTrue(found { $0.accountID = "savings" }.allSatisfy { $0.accountID == "savings" })

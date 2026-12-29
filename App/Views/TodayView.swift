@@ -14,11 +14,7 @@ struct TodayView: View {
             ScrollView {
                 VStack(spacing: 0) {
                     HeroView(selectedDay: $selectedDay, showsSettings: $showsSettings)
-                        .background {
-                            GeometryReader { g in
-                                Color.clear.preference(key: HeroBottom.self, value: g.frame(in: .global).maxY)
-                            }
-                        }
+                        .onGeometryChange(for: Bool.self) { $0.frame(in: .global).maxY < 70 } action: { heroIsGone = $0 }
                     VStack(spacing: 14) {
                         ConnectionNotices()
                         if ledger.cycle.source == nil { payPrompt }
@@ -34,13 +30,11 @@ struct TodayView: View {
             .background(Color.page)
             .overlay(alignment: .top) {
                 // Keeps the clock readable once the cards slide under it.
-                GeometryReader { g in
-                    Rectangle().fill(.bar).frame(height: g.safeAreaInsets.top).ignoresSafeArea(edges: .top)
-                        .opacity(heroIsGone ? 1 : 0)
-                }
-                .allowsHitTesting(false)
+                Color.clear.frame(height: 0).frame(maxWidth: .infinity)
+                    .background(Color.page.opacity(0.94), ignoresSafeAreaEdges: .top)
+                    .opacity(heroIsGone ? 1 : 0)
+                    .allowsHitTesting(false)
             }
-            .onPreferenceChange(HeroBottom.self) { bottom in heroIsGone = bottom < 70 }
             .toolbar(.hidden, for: .navigationBar)
             .refreshable { await model.refresh() }
             .navigationDestination(for: Transaction.self) { TransactionDetail(id: $0.id) }
@@ -130,10 +124,6 @@ struct TodayView: View {
     }
 }
 
-private struct HeroBottom: PreferenceKey {
-    static let defaultValue: CGFloat = 1000
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
-}
 
 /// The sky, the big number and the line down to payday.
 struct HeroView: View {

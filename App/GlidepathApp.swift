@@ -11,6 +11,8 @@ struct GlidepathApp: App {
             RootView()
                 .environment(model)
                 .environment(lock)
+                // Follows the iPhone, except when the screen tests ask for dark.
+                .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-dark") ? .dark : nil)
                 .onChange(of: phase, initial: true) { _, new in
                     lock.phaseChanged(new, protects: model.lockEnabled && !model.isLinking)
                     if new == .active { model.becameActive() }

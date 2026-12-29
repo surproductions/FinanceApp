@@ -9,6 +9,12 @@ final class ScreensTests: XCTestCase {
         continueAfterFailure = false
     }
 
+    /// A failed test leaves a picture of where it stopped.
+    override func tearDown() {
+        if (testRun?.failureCount ?? 0) > 0 { shot("failed-" + name.filter(\.isLetter)) }
+        super.tearDown()
+    }
+
     private func launch(_ extra: [String] = []) {
         app = XCUIApplication()
         app.launchArguments = ["-ui-testing", "-today", "2026-12-22"] + extra
@@ -59,7 +65,9 @@ final class ScreensTests: XCTestCase {
         app.buttons["Money in"].firstMatch.tap()
         shot("05-transactions-money-in")
         app.buttons["All"].firstMatch.tap()
-        app.cells.element(boundBy: 1).tap()
+        let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'transaction-'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
         XCTAssertTrue(app.buttons["change-category"].waitForExistence(timeout: 5))
         shot("06-transaction")
         app.buttons["change-category"].tap()

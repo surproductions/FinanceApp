@@ -49,6 +49,7 @@ struct TransactionsView: View {
                     Section {
                         ForEach(list) { t in
                             NavigationLink(value: t) { TransactionRow(transaction: t) }
+                                .accessibilityIdentifier("transaction-\(t.id)")
                                 .listRowBackground(Color.card)
                         }
                     } header: {

@@ -106,7 +106,7 @@ final class AppTests: XCTestCase {
             edit(&f)
             return l.transactions.filter { f.matches($0, l) }
         }
-        XCTAssertEqual(Set(found { $0.search = "1,450" }.map(\.title)), ["Alderwood Apartments"])
+        XCTAssertEqual(Set(found { $0.search = "1,785" }.map(\.title)), ["Alderwood Apartments"])
         XCTAssertTrue(found { $0.search = "grocer" }.allSatisfy { l.category($0) == .groceries })
         XCTAssertFalse(found { $0.search = "harbor" }.isEmpty)
         XCTAssertTrue(found { $0.kind = .moneyIn }.allSatisfy { $0.amount > 0 && l.category($0) != .transfer })

@@ -49,7 +49,7 @@ enum SampleData {
                 add("checking", payday.adding(1), random.next(240_00...410_00), "SKYWARD AIRLINES PER DIEM", "Skyward Airlines",
                     "TRAVEL", "TRAVEL_FLIGHTS")
             }
-            add("checking", month.day(1), -1_450_00, "ALDERWOOD APTS RENT", "Alderwood Apartments", "RENT_AND_UTILITIES", "RENT_AND_UTILITIES_RENT")
+            add("checking", month.day(1), -1_785_00, "ALDERWOOD APTS RENT", "Alderwood Apartments", "RENT_AND_UTILITIES", "RENT_AND_UTILITIES_RENT")
             add("checking", month.day(8), -318_42, "CASCADE AUTO FINANCE", "Cascade Auto Finance", "LOAN_PAYMENTS", "LOAN_PAYMENTS_CAR_PAYMENT")
             add("checking", month.day(12), -random.next(82_00...138_00), "TIDEWATER POWER", "Tidewater Power", "RENT_AND_UTILITIES", "RENT_AND_UTILITIES_GAS_AND_ELECTRICITY")
             add("checking", month.day(18), -69_99, "BRIGHTLINE FIBER", "Brightline Fiber", "RENT_AND_UTILITIES", "RENT_AND_UTILITIES_INTERNET_AND_CABLE")
@@ -102,7 +102,7 @@ enum SampleData {
             list.filter { $0.accountID == account && (pending || !$0.pending) }.reduce(0) { $0 + $1.amount }
         }
         let updated = now.addingTimeInterval(-60 * 47)
-        let checking = 3_350_00 + total("checking")
+        let checking = 3_480_00 + total("checking")
         let accounts = [
             Account(id: "checking", name: "Everyday Checking", institution: "Harbor Bank", mask: "4021", kind: .checking,
                     balance: checking, available: checking, connectionID: "bank", updatedAt: updated),

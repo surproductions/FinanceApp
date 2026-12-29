@@ -97,7 +97,8 @@ struct Transaction: Identifiable, Hashable, Codable, Sendable {
 
     var title: String {
         if let merchant, !merchant.isEmpty { return merchant }
-        return name
+        // Banks shout. "ONLINE TRANSFER" reads better as "Online Transfer".
+        return name == name.uppercased() ? name.capitalized : name
     }
 
     /// Stable name for the other side of the payment.

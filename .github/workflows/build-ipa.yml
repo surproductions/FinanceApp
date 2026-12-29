@@ -84,6 +84,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: brew install --quiet xcodegen && xcodegen generate
+      - name: Wait for the simulator list
+        run: |
+          name='${{ matrix.device }}'; name="${name%%,*}"
+          for i in $(seq 20); do xcrun simctl list devices available | grep -q "$name (" && exit 0; sleep 3; done
+          xcrun simctl list devices available; exit 1
       - name: UI tests
         run: |
           set -o pipefail

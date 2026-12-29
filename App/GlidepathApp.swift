@@ -59,7 +59,6 @@ struct MainTabs: View {
                     Tab(t.title, systemImage: t.icon, value: t) { page(t) }
                 }
             }
-            .tabBarMinimizeBehavior(.onScrollDown)
         } else {
             TabView(selection: $tab) {
                 ForEach(AppTab.allCases) { t in

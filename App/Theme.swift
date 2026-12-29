@@ -234,7 +234,7 @@ struct TransactionRow: View {
         var parts = [category.title]
         if showsDay { parts.insert(transaction.day.relative(to: model.today), at: 0) }
         if transaction.pending { parts.append("Pending") }
-        if let account { parts.append(account.mask.map { "\(account.name) ··\($0)" } ?? account.name) }
+        if !showsDay, let account { parts.append(account.mask.map { "\(account.name) ··\($0)" } ?? account.name) }
         return parts.joined(separator: " · ")
     }
 }

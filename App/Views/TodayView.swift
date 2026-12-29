@@ -14,6 +14,11 @@ struct TodayView: View {
             ScrollView {
                 VStack(spacing: 0) {
                     HeroView(selectedDay: $selectedDay, showsSettings: $showsSettings)
+                        .background {
+                            GeometryReader { g in
+                                Color.clear.preference(key: HeroBottom.self, value: g.frame(in: .global).maxY)
+                            }
+                        }
                     VStack(spacing: 14) {
                         ConnectionNotices()
                         if ledger.cycle.source == nil { payPrompt }
@@ -26,14 +31,16 @@ struct TodayView: View {
                     .padding(.vertical, 16)
                 }
             }
-            .background {
-                // Pulling down shows more sky instead of a gap.
-                VStack(spacing: 0) {
-                    Sky.colors(ledger.cycle.progress(on: selectedDay ?? model.today), dark: scheme == .dark)[0]
-                    Color.page
+            .background(Color.page)
+            .overlay(alignment: .top) {
+                // Keeps the clock readable once the cards slide under it.
+                GeometryReader { g in
+                    Rectangle().fill(.bar).frame(height: g.safeAreaInsets.top).ignoresSafeArea(edges: .top)
+                        .opacity(heroIsGone ? 1 : 0)
                 }
-                .ignoresSafeArea()
+                .allowsHitTesting(false)
             }
+            .onPreferenceChange(HeroBottom.self) { bottom in heroIsGone = bottom < 70 }
             .toolbar(.hidden, for: .navigationBar)
             .refreshable { await model.refresh() }
             .navigationDestination(for: Transaction.self) { TransactionDetail(id: $0.id) }
@@ -42,7 +49,7 @@ struct TodayView: View {
         .sheet(isPresented: $showsPay) { NavigationStack { PaySettings().toolbar { DoneButton() } } }
     }
 
-    @Environment(\.colorScheme) private var scheme
+    @State private var heroIsGone = false
 
     private var payPrompt: some View {
         Card(title: "Your payday is not known yet") {
@@ -123,10 +130,16 @@ struct TodayView: View {
     }
 }
 
+private struct HeroBottom: PreferenceKey {
+    static let defaultValue: CGFloat = 1000
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+}
+
 /// The sky, the big number and the line down to payday.
 struct HeroView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var scheme
     @Binding var selectedDay: Day?
     @Binding var showsSettings: Bool
 
@@ -163,7 +176,12 @@ struct HeroView: View {
         .padding(.horizontal, 20)
         .padding(.bottom, 22)
         .background {
-            Sky(progress: ledger.cycle.progress(on: selectedDay ?? model.today))
+            let progress = ledger.cycle.progress(on: selectedDay ?? model.today)
+            Sky(progress: progress)
+                // More sky behind the status bar, and when the page is pulled down.
+                .overlay(alignment: .top) {
+                    Sky.colors(progress, dark: scheme == .dark)[0].frame(height: 900).offset(y: -899)
+                }
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.3), value: selectedDay)
         }
     }
@@ -204,8 +222,11 @@ struct FlightPath: View {
     @State private var selectedDate: Date?
 
     var body: some View {
-        let top = Double(max(path.map(\.balance).max() ?? 0, 100)) * 1.15
-        let bottom = Double(min(path.map(\.balance).min() ?? 0, 0))
+        let high = Double(path.map(\.balance).max() ?? 0), low = Double(path.map(\.balance).min() ?? 0)
+        // Zoomed to the days shown, but never so far that a small change looks like a plunge.
+        let span = max(high - low, abs(high) * 0.2, 100_00)
+        let top = high + span * 0.25
+        let bottom = low - span * 0.35
         let past = path.filter { !$0.isProjected }
         let future = past.suffix(1) + path.filter(\.isProjected)
         let billDays = Set(bills.filter { !$0.isPaid }.map { max($0.due, today.adding(1)) })
